@@ -3,6 +3,7 @@
 // https://thecodingtrain.com/CodingChallenges/124-flocking-simulation.html
 //
 // Homestuck Quadrant Logic by Jules
+// With QuadTree optimization
 
 let flock = [];
 const MAX_BOIDS = 200;
@@ -59,6 +60,14 @@ function setup() {
 function draw() {
   background(20, 25, 30);
 
+  // --- BUILD QUADTREE ---
+  let boundary = new Rectangle(width / 2, height / 2, width / 2, height / 2);
+  let qtree = new QuadTree(boundary, 4);
+  for (let boid of flock) {
+    let point = new Point(boid.position.x, boid.position.y, boid);
+    qtree.insert(point);
+  }
+
   // --- UPDATE SLIDER LABELS ---
   select('#queerness-value').html(queernessSlider.value());
   select('#clinginess-value').html(clinginessSlider.value());
@@ -69,7 +78,7 @@ function draw() {
   // --- RUN THE FLOCK ---
   for (let i = flock.length - 1; i >= 0; i--) {
     let boid = flock[i];
-    boid.run(flock);
+    boid.run(flock, qtree); // Pass quadtree to the run method
   }
 
   handleInteraction();
@@ -193,8 +202,9 @@ class Boid {
     this.acceleration.add(force);
   }
 
-  run(boids) {
-    this.flock(boids);
+  run(boids, qtree) {
+    this.edges();
+    this.flock(boids, qtree); // Pass qtree to flock
     this.update();
     this.show();
   }
@@ -213,7 +223,7 @@ class Boid {
     point(this.position.x, this.position.y);
   }
 
-  flock(boids) {
+  flock(boids, qtree) { // Accept qtree as argument
     const queerness = queernessSlider.value();
     const clinginess = clinginessSlider.value();
     const confidence = confidenceSlider.value();
@@ -225,14 +235,15 @@ class Boid {
     let alignment = createVector();
     let cohesion = createVector();
     let quadrantForces = createVector();
-    let kismesisPartners = [];
-    let neighbors = 0;
 
-    for (let other of boids) {
+    // --- Use QuadTree to get neighbors ---
+    let range = new Circle(this.position.x, this.position.y, perceptionRadius);
+    let neighbors = qtree.query(range);
+
+    for (let other of neighbors) {
       const d = dist(this.position.x, this.position.y, other.position.x, other.position.y);
-      if (other === this || d === 0 || d > perceptionRadius) continue;
+      if (other === this || d === 0) continue;
 
-      neighbors++;
       // Standard Flocking
       separation.add(p5.Vector.sub(this.position, other.position).div(d * d));
       alignment.add(other.velocity);
@@ -253,12 +264,10 @@ class Boid {
 
       // KISMESIS (♠)
       if (this.type === BOID_TYPES.KISMESIS && other.type === BOID_TYPES.KISMESIS) {
-        kismesisPartners.push(other);
         const force = p5.Vector.sub(this.position, other.position);
         const rageStrength = 0.8 * rage * queerFactor;
         force.setMag(rageStrength / (d + 1));
         quadrantForces.add(force); // Repulsion
-        // Add a perpendicular force for chaotic orbiting
         const orbitalForce = force.copy().rotate(HALF_PI).setMag(rageStrength * 0.2 / (d + 1));
         quadrantForces.add(orbitalForce);
         stroke(0, 0, 0, 80 * rage);
@@ -271,38 +280,42 @@ class Boid {
         const strength = 0.2 * clinginess * queerFactor;
         force.setMag(strength);
         quadrantForces.add(force); // Gentle cohesion
-        // Calming effect: reduce velocity
         this.velocity.mult(0.995);
         stroke(240, 99, 164, 20);
         line(this.position.x, this.position.y, other.position.x, other.position.y);
       }
 
-      // AUSPISTICE (♣)
+      // AUSPISTICE (♣) - Optimized with QuadTree
       if (this.type === BOID_TYPES.AUSPISTICE) {
-        // Find two kismesis boids to mediate
-        for (let i = 0; i < boids.length; i++) {
-            for (let j = i + 1; j < boids.length; j++) {
-                const boidA = boids[i];
-                const boidB = boids[j];
-                if (boidA.type === BOID_TYPES.KISMESIS && boidB.type === BOID_TYPES.KISMESIS) {
+        // Find kismesis boids only within the local neighborhood
+        const localKismesis = neighbors.filter(b => b.type === BOID_TYPES.KISMESIS);
+
+        if (localKismesis.length > 1) {
+            for (let i = 0; i < localKismesis.length; i++) {
+                for (let j = i + 1; j < localKismesis.length; j++) {
+                    const boidA = localKismesis[i];
+                    const boidB = localKismesis[j];
+
                     const distAB = dist(boidA.position.x, boidA.position.y, boidB.position.x, boidB.position.y);
-                    if (distAB < perceptionRadius * 0.8 && distAB > 10) { // If they are interacting
+                    // Check if they are in a kismesis relationship
+                    if (distAB < perceptionRadius * 0.8 && distAB > 10) {
                         const midpoint = p5.Vector.add(boidA.position, boidB.position).div(2);
-                        const distToMidpoint = dist(this.position.x, this.position.y, midpoint.x, midpoint.y);
-                        if (distToMidpoint < perceptionRadius) {
-                            // Move towards the midpoint
-                            const force = p5.Vector.sub(midpoint, this.position);
-                            force.setMag(0.4 * queerFactor);
-                            quadrantForces.add(force);
-                            // Apply separation to the kismesis pair
-                            const sepA = p5.Vector.sub(boidA.position, this.position).setMag(0.2);
-                            const sepB = p5.Vector.sub(boidB.position, this.position).setMag(0.2);
-                            boidA.applyForce(sepA);
-                            boidB.applyForce(sepB);
-                            stroke(128, 128, 128, 15);
-                            line(this.position.x, this.position.y, boidA.position.x, boidA.position.y);
-                            line(this.position.x, this.position.y, boidB.position.x, boidB.position.y);
-                        }
+
+                        // Move towards the midpoint to mediate
+                        const force = p5.Vector.sub(midpoint, this.position);
+                        force.setMag(0.4 * queerFactor);
+                        quadrantForces.add(force);
+
+                        // Apply separation to the kismesis pair to mediate
+                        const sepA = p5.Vector.sub(boidA.position, this.position).setMag(0.2);
+                        const sepB = p5.Vector.sub(boidB.position, this.position).setMag(0.2);
+                        boidA.applyForce(sepA);
+                        boidB.applyForce(sepB);
+
+                        // Visualize the mediation
+                        stroke(128, 128, 128, 15);
+                        line(this.position.x, this.position.y, boidA.position.x, boidA.position.y);
+                        line(this.position.x, this.position.y, boidB.position.x, boidB.position.y);
                     }
                 }
             }
@@ -310,10 +323,10 @@ class Boid {
       }
     }
 
-    if (neighbors > 0) {
-      separation.div(neighbors).setMag(this.maxSpeed).sub(this.velocity).limit(this.maxForce);
-      alignment.div(neighbors).setMag(this.maxSpeed).sub(this.velocity).limit(this.maxForce);
-      cohesion.div(neighbors).sub(this.position).setMag(this.maxSpeed).sub(this.velocity).limit(this.maxForce);
+    if (neighbors.length > 0) {
+      separation.div(neighbors.length).setMag(this.maxSpeed).sub(this.velocity).limit(this.maxForce);
+      alignment.div(neighbors.length).setMag(this.maxSpeed).sub(this.velocity).limit(this.maxForce);
+      cohesion.div(neighbors.length).sub(this.position).setMag(this.maxSpeed).sub(this.velocity).limit(this.maxForce);
     }
 
     this.applyForce(separation.mult(1 + confidence * 2));
