@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Queer Boids</title>
+  <script src="https://cdn.jsdelivr.net/npm/p5@1.9.0/lib/p5.js"></script>
+  <style>
+    body {
+      font-family: sans-serif;
+      background-color: #111;
+      color: #eee;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      margin: 0;
+      padding: 20px;
+    }
+    main {
+      display: flex;
+      gap: 20px;
+    }
+    #canvas-container {
+      border: 1px solid #444;
+    }
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+      width: 250px;
+    }
+    .slider-group {
+      display: flex;
+      flex-direction: column;
+    }
+    label {
+      margin-bottom: 5px;
+    }
+    input[type="range"] {
+      width: 100%;
+    }
+    h2, p {
+        margin: 0 0 10px 0;
+    }
+    .instructions {
+        border-top: 1px solid #444;
+        padding-top: 10px;
+        font-size: 0.9em;
+        color: #aaa;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div id="canvas-container">
+      <!-- p5.js canvas will be created here -->
+    </div>
+    <div class="controls">
+        <h2>Controls</h2>
+        <div class="slider-group">
+            <label for="queerness">Queerness: <span id="queerness-value">0.5</span></label>
+            <input type="range" id="queerness" min="0" max="1" value="0.5" step="0.01">
+        </div>
+        <div class="slider-group">
+            <label for="clinginess">Clinginess: <span id="clinginess-value">0.5</span></label>
+            <input type="range" id="clinginess" min="0" max="1" value="0.5" step="0.01">
+        </div>
+        <div class="slider-group">
+            <label for="confidence">Confidence: <span id="confidence-value">0.5</span></label>
+            <input type="range" id="confidence" min="0" max="1" value="0.5" step="0.01">
+        </div>
+        <div class="slider-group">
+            <label for="extraversion">Extraversion: <span id="extraversion-value">0.5</span></label>
+            <input type="range" id="extraversion" min="0" max="1" value="0.5" step="0.01">
+        </div>
+        <div class="slider-group">
+            <label for="rage">Rage: <span id="rage-value">0.5</span></label>
+            <input type="range" id="rage" min="0" max="1" value="0.5" step="0.01">
+        </div>
+        <div class="instructions">
+            <p><b>Left Click:</b> Create an impulse.</p>
+            <p><b>Right Click:</b> Create a center of gravity.</p>
+        </div>
+    </div>
+  </main>
+  <script src="sketch.js"></script>
+</body>
+</html>
